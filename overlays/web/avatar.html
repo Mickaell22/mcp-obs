@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Avatar</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { width: 100vw; height: 100vh; display: grid; place-items: center; }
+  .stage { position: relative; width: 92vmin; height: 92vmin; }
+  .glow {
+    position: absolute; inset: 6%; border-radius: 50%;
+    background: radial-gradient(circle, rgba(192, 38, 211, .75) 0%, rgba(124, 58, 237, .35) 45%, transparent 70%);
+    opacity: 0;
+  }
+  .rig { position: absolute; inset: 0; transform-origin: 50% 100%; will-change: transform, filter; }
+  .rig img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #corona { transform-origin: 63% 12%; will-change: transform; }
+  #lentes { will-change: transform, opacity; transform-origin: 37% 34%; }
+  .brillo { position: absolute; width: 9%; height: 9%; transform: translate(-50%, -50%) scale(0); opacity: 0; pointer-events: none; }
+  .brillo::before, .brillo::after { content: ""; position: absolute; left: 50%; top: 50%; background: #fff; border-radius: 2px;
+    box-shadow: 0 0 6px #fff, 0 0 12px #f0abfc; transform: translate(-50%, -50%); }
+  .brillo::before { width: 100%; height: 12%; } .brillo::after { width: 12%; height: 100%; }
+  .brillo.on { animation: destello .7s ease-out; }
+  @keyframes destello { 0% { opacity: 0; transform: translate(-50%,-50%) scale(0) rotate(0); } 40% { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(45deg); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(.2) rotate(90deg); } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="glow" id="glow"></div>
+  <div class="rig" id="rig">
+    <img id="cuerpo" src="img/cuerpo.png" alt="">
+    <img id="boca" src="img/boca-cerrada.png" alt="">
+    <img id="ojos" src="img/ojos-cerrados.png" alt="" style="opacity:0">
+    <img id="lentes" src="img/lentes.png" alt="">
+    <div class="brillo" id="b1" style="left: 36%; top: 37%"></div>
+    <div class="brillo" id="b2" style="left: 48.5%; top: 32%"></div>
+    <img id="corona" src="img/corona.png" alt="">
+  </div>
+</div>
+<script src="obs-mic.js"></script>
+<script>
+  const p = new URLSearchParams(location.search);
+  const INPUT = p.get("input") || "Mic/Aux";
+  const UMBRAL = parseFloat(p.get("umbral") || "0.04");
+  const MODO_LENTES = p.get("lentes") || "ciclo";      // ciclo | siempre | nunca
+  const CON_LENTES = parseFloat(p.get("conlentes") || "90") * 1000;  // ms con lentes en modo ciclo
+  const SIN_LENTES = parseFloat(p.get("sinlentes") || "15") * 1000;  // ms sin lentes en modo ciclo
+  const ESTATICO = INPUT === "__none__";
+
+  const $ = (id) => document.getElementById(id);
+  const rig = $("rig"), glow = $("glow"), corona = $("corona"), boca = $("boca"), ojos = $("ojos"), lentes = $("lentes");
+
+  let objetivo = 0, nivel = 0, t = 0, hablando = 0;
+  let salto = 0, vel = 0, estabaHablando = false, bocaAbierta = false, bocaTimer = 0;
+  let cAng = 0, cAngV = 0, cY = 0, cYV = 0, velAnterior = 0;
+  let parpadeo = 0, sigParpadeo = 2;
+  if (!ESTATICO) conectarMic(INPUT, (n) => { objetivo = n; });
+
+  // ---- lentes "deal with it": 0 = puestos, 1 = fuera (arriba) ----
+  let lentesPos = MODO_LENTES === "nunca" ? 1 : (ESTATICO ? 0 : 1);
+  let lentesObjetivo = MODO_LENTES === "nunca" ? 1 : 0;
+  let lentesVel = 0;
+  const lentesPuestos = () => lentesPos < 0.05;
+  if (MODO_LENTES === "ciclo" && !ESTATICO) {
+    const ciclo = () => {
+      lentesObjetivo = 1;                                  // se los quita
+      setTimeout(() => { lentesObjetivo = 0; setTimeout(ciclo, CON_LENTES); }, SIN_LENTES);
+    };
+    setTimeout(ciclo, CON_LENTES);
+  }
+
+  function destello() {
+    if (lentesPuestos()) {
+      const b = Math.random() < 0.5 ? $("b1") : $("b2");
+      b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
+    }
+    setTimeout(destello, 4000 + Math.random() * 6000);
+  }
+  setTimeout(destello, 2500);
+
+  let ultimo = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - ultimo) / 1000);
+    ultimo = now; t += dt;
+    nivel += (objetivo - nivel) * Math.min(1, dt * 25);
+    const habla = nivel > UMBRAL;
+    hablando += ((habla ? 1 : 0) - hablando) * Math.min(1, dt * 12);
+    const fuerza = habla ? Math.min(1, (nivel - UMBRAL) * 5 + 0.3) : 0;
+
+    // boca
+    bocaTimer -= dt;
+    if (bocaTimer <= 0) {
+      const quiere = habla && nivel > UMBRAL * (bocaAbierta ? 1.1 : 1.5);
+      if (quiere !== bocaAbierta) { bocaAbierta = quiere; bocaTimer = 0.07; }
+    }
+    boca.style.opacity = bocaAbierta ? 0 : 1;
+
+    // parpadeo (se ve cuando no tiene lentes)
+    sigParpadeo -= dt;
+    if (sigParpadeo <= 0) { parpadeo = 0.13; sigParpadeo = 2.5 + Math.random() * 4; }
+    if (parpadeo > 0) parpadeo -= dt;
+    ojos.style.opacity = parpadeo > 0 && !ESTATICO ? 1 : 0;
+
+    // lentes: caen con rebote (resorte subamortiguado), se van hacia arriba
+    const k = lentesObjetivo === 0 ? 170 : 90, amort = lentesObjetivo === 0 ? 9 : 14;
+    lentesVel += (-(lentesPos - lentesObjetivo) * k - lentesVel * amort) * dt;
+    lentesPos += lentesVel * dt;
+    const ly = -lentesPos * 260;
+    lentes.style.transform = `translateY(${ly}px) rotate(${lentesPos * -12}deg)`;
+    lentes.style.opacity = Math.max(0, 1 - Math.max(0, lentesPos - 0.6) * 2.5);
+
+    // saltos
+    if (habla && !estabaHablando) vel = -280;
+    estabaHablando = habla;
+    if (habla && salto >= -1 && Math.random() < dt * 6 * fuerza) vel = -120 - 150 * fuerza;
+    vel += 1700 * dt; salto += vel * dt;
+    if (salto > 0) { salto = 0; vel = 0; }
+
+    const respira = Math.sin(t * 2.2) * 0.012;
+    const sx = 1 + respira - hablando * 0.01;
+    const sy = 1 - respira * 0.6 + (salto < 0 ? 0.03 : 0);
+    const giro = Math.sin(t * 1.4) * 1.5 + Math.sin(t * 9) * 2.5 * hablando;
+    rig.style.transform = `translateY(${salto * 0.35}px) rotate(${giro}deg) scale(${sx}, ${sy})`;
+
+    // corona con inercia
+    const acel = (vel - velAnterior) / Math.max(dt, 1e-3);
+    velAnterior = vel;
+    cYV += (-cY * 260 - cYV * 14 - acel * 0.012) * dt; cY += cYV * dt;
+    cAngV += (-cAng * 180 - cAngV * 7 - acel * 0.006 + Math.sin(t * 9) * 40 * hablando) * dt; cAng += cAngV * dt;
+    corona.style.transform = `translateY(${Math.max(-18, Math.min(10, cY))}px) rotate(${Math.max(-25, Math.min(25, cAng)) + Math.sin(t * 1.7) * 1.5}deg)`;
+
+    const brillo = ESTATICO ? 1 : 0.82 + 0.18 * hablando;
+    rig.style.filter = `brightness(${brillo}) drop-shadow(0 0 ${12 * hablando}px rgba(232,121,249,${0.9 * hablando}))`;
+    glow.style.opacity = hablando * (0.5 + 0.5 * fuerza);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

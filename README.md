@@ -81,6 +81,10 @@ claude mcp add obs --scope user -- node /ruta/a/mcp-obs/src/index.js
 - "Cambia el lienzo a 1920x1080 y la salida a 1280x720 a 60 FPS."
 - "Toma una captura de la escena actual y dime qué se ve mal."
 
+## Overlays
+
+En [`overlays/`](overlays/) están los overlays de stream que se configuraron con este MCP: avatar animado que reacciona a la voz, teclado 60% en vivo, banner y pantallas de inicio/pausa/fin.
+
 ## Licencia
 
 MIT

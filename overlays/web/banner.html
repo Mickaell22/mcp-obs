@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Banner</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  .banner {
+    position: absolute; left: 0; top: 10px; height: 96px; display: flex; align-items: stretch;
+    transform: translateX(-110%); transition: transform .8s cubic-bezier(.2,.9,.2,1);
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,.55));
+  }
+  .banner.show { transform: translateX(0); }
+  .name {
+    display: flex; align-items: center; padding: 0 30px 0 24px;
+    background: linear-gradient(120deg, #7c3aed, #c026d3); clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+    font: 900 40px "Orbitron", sans-serif; color: #fff; letter-spacing: 3px;
+    text-shadow: 2px 2px 0 #3b0764, -1px -1px 0 #f0abfc;
+  }
+  .msg {
+    position: relative; margin-left: -24px; min-width: 520px; display: flex; align-items: center;
+    padding: 0 40px 0 50px; background: rgba(15, 8, 28, .9); border-top: 3px solid #e879f9; border-bottom: 3px solid #7c3aed;
+    clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%); overflow: hidden;
+    font: 700 30px "Rajdhani", sans-serif; color: #f5f3ff; letter-spacing: 1px; white-space: nowrap;
+  }
+  .msg span { display: inline-block; transition: opacity .4s, transform .4s; }
+  .msg span.out { opacity: 0; transform: translateY(20px); }
+  .msg b { color: #e879f9; }
+  .scan { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(232,121,249,.25), transparent);
+    width: 30%; animation: scan 3s linear infinite; }
+  @keyframes scan { from { transform: translateX(-120%); } to { transform: translateX(450%); } }
+  .live { width: 14px; height: 14px; border-radius: 50%; background: #ef4444; margin-right: 14px; box-shadow: 0 0 10px #ef4444; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+</style>
+</head>
+<body>
+<div class="banner" id="banner">
+  <div class="name"><div class="live"></div><span id="nombre">MICKAELL</span></div>
+  <div class="msg"><div class="scan"></div><span id="texto"></span></div>
+</div>
+<script>
+  const p = new URLSearchParams(location.search);
+  const nombre = p.get("nombre") || "MICKAELL";
+  const juego = p.get("juego");
+  const siempre = p.get("siempre") === "1";
+  const intervalo = parseFloat(p.get("intervalo") || "180") * 1000; // cada cuánto aparece
+  const duracion = parseFloat(p.get("duracion") || "25") * 1000;    // cuánto se queda
+  document.getElementById("nombre").textContent = nombre;
+
+  const mensajes = [
+    "¡Gracias por estar en el <b>stream</b>!",
+    juego ? `Jugando: <b>${juego}</b>` : "Hoy toca <b>gaming</b> 🎮",
+    "Sígueme en <b>Starvios</b> para no perderte nada",
+    "Deja tu <b>like</b> y escribe en el chat 💜",
+  ];
+  const texto = document.getElementById("texto");
+  let i = 0;
+  function rotar() {
+    texto.classList.add("out");
+    setTimeout(() => { texto.innerHTML = mensajes[i++ % mensajes.length]; texto.classList.remove("out"); }, 400);
+  }
+  rotar(); setInterval(rotar, 6000);
+
+  const banner = document.getElementById("banner");
+  function ciclo() {
+    banner.classList.add("show");
+    if (!siempre) setTimeout(() => banner.classList.remove("show"), duracion);
+  }
+  setTimeout(ciclo, 800);
+  if (!siempre) setInterval(ciclo, intervalo);
+</script>
+</body>
+</html>
