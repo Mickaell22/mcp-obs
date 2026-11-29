@@ -41,7 +41,7 @@
 <script>
   const p = new URLSearchParams(location.search);
   const INPUT = p.get("input") || "Mic/Aux";
-  const UMBRAL = parseFloat(p.get("umbral") || "0.04");
+  const UMBRAL = parseFloat(p.get("umbral") || "0.02");
   const MODO_LENTES = p.get("lentes") || "ciclo";      // ciclo | siempre | nunca
   const CON_LENTES = parseFloat(p.get("conlentes") || "90") * 1000;  // ms con lentes en modo ciclo
   const SIN_LENTES = parseFloat(p.get("sinlentes") || "15") * 1000;  // ms sin lentes en modo ciclo

@@ -102,7 +102,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.client_address[0] not in ("127.0.0.1", "::1"):
             self.send_error(403)
             return
-        if self.path.startswith("/obs"):
+        if self.path.split("?")[0] == "/obs":
             body = json.dumps(obs_config()).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")

@@ -22,8 +22,9 @@ Para detenerlo: Administrador de tareas → `pythonw.exe`.
 
 ### Parámetros por URL (en las propiedades de la fuente)
 
-- **Avatar**: `?umbral=0.04` (sensibilidad: más bajo = reacciona con menos voz) · `&input=Mic/Aux`
+- **Avatar**: `?umbral=0.02` (sensibilidad: más bajo = reacciona con menos voz) · `&input=Mic/Aux`
   · `&lentes=ciclo|siempre|nunca` · `&conlentes=90&sinlentes=15` (segundos del ciclo)
+  · `&debug=1` (muestra si está conectado a OBS y el nivel del micro)
 - **Banner**: `?juego=Cyberpunk%202077` · `&siempre=1` (fijo) · `&intervalo=180&duracion=25` (segundos)
 - **Pantalla**: `?modo=inicio&minutos=5` · `modo=pausa` · `modo=fin` · `&titulo=...&sub=...` · `&avatar=2` (pose de pelo largo)
 
