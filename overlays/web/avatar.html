@@ -13,7 +13,7 @@
     opacity: 0;
   }
   .rig { position: absolute; inset: 0; transform-origin: 50% 100%; will-change: transform, filter; }
-  .rig img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .rig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   #corona { transform-origin: 63% 12%; will-change: transform; }
   #lentes { will-change: transform, opacity; transform-origin: 37% 34%; }
   .brillo { position: absolute; width: 9%; height: 9%; transform: translate(-50%, -50%) scale(0); opacity: 0; pointer-events: none; }
@@ -46,9 +46,18 @@
   const CON_LENTES = parseFloat(p.get("conlentes") || "90") * 1000;  // ms con lentes en modo ciclo
   const SIN_LENTES = parseFloat(p.get("sinlentes") || "15") * 1000;  // ms sin lentes en modo ciclo
   const ESTATICO = INPUT === "__none__";
+  const SKIN = p.get("skin") || "1";                     // 1 = principal, 2 = pelo largo
 
   const $ = (id) => document.getElementById(id);
   const rig = $("rig"), glow = $("glow"), corona = $("corona"), boca = $("boca"), ojos = $("ojos"), lentes = $("lentes");
+
+  if (SKIN === "2") {
+    // pose 2: sin lentes ni corona, pero con boca y parpadeo
+    $("cuerpo").src = "img/avatar-2.png";
+    boca.src = "img/a2-boca-cerrada.png";
+    ojos.src = "img/a2-ojos-cerrados.png";
+    [lentes, corona, $("b1"), $("b2")].forEach((el) => el.remove());
+  }
 
   let objetivo = 0, nivel = 0, t = 0, hablando = 0;
   let salto = 0, vel = 0, estabaHablando = false, bocaAbierta = false, bocaTimer = 0;
@@ -76,7 +85,7 @@
     }
     setTimeout(destello, 4000 + Math.random() * 6000);
   }
-  setTimeout(destello, 2500);
+  if (SKIN !== "2") setTimeout(destello, 2500);
 
   let ultimo = performance.now();
   function frame(now) {

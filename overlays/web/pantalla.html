@@ -57,12 +57,8 @@
   document.getElementById("sub").textContent = p.get("sub") || textos.s;
   document.getElementById("nombre").textContent = p.get("nombre") || "MICKAELL";
 
-  // ?avatar=2 usa la pose alternativa (pelo largo) flotando en vez del avatar animado
-  if (p.get("avatar") === "2") {
-    const img = document.createElement("img");
-    img.src = "img/avatar-2.png"; img.className = "alt";
-    document.querySelector("iframe").replaceWith(img);
-  }
+  // ?avatar=2 usa la pose alternativa (pelo largo), también animada con la voz
+  if (p.get("avatar") === "2") document.querySelector("iframe").src = "avatar.html?skin=2";
 
   // cuenta regresiva solo en "inicio" (se reinicia cada vez que la escena se muestra)
   const count = document.getElementById("count");

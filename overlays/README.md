@@ -24,7 +24,7 @@ Para detenerlo: Administrador de tareas → `pythonw.exe`.
 
 - **Avatar**: `?umbral=0.02` (sensibilidad: más bajo = reacciona con menos voz) · `&input=Mic/Aux`
   · `&lentes=ciclo|siempre|nunca` · `&conlentes=90&sinlentes=15` (segundos del ciclo)
-  · `&debug=1` (muestra si está conectado a OBS y el nivel del micro)
+  · `&debug=1` (muestra si está conectado a OBS y el nivel del micro) · `&skin=2` (pose de pelo largo)
 - **Banner**: `?juego=Cyberpunk%202077` · `&siempre=1` (fijo) · `&intervalo=180&duracion=25` (segundos)
 - **Pantalla**: `?modo=inicio&minutos=5` · `modo=pausa` · `modo=fin` · `&titulo=...&sub=...` · `&avatar=2` (pose de pelo largo)
 
@@ -41,6 +41,7 @@ Para regenerar las capas de `web/img/`:
 ```bash
 python herramientas/recortar_y_alinear.py   # quita fondos y alinea la 3 con la 1
 python herramientas/capas_avatar.py         # cuerpo, boca cerrada, ojos cerrados, lentes, corona
+python herramientas/capas_avatar2.py        # boca y ojos cerrados de la pose 2
 ```
 
 Las coordenadas de boca y ojos están calibradas para estos dibujos.
