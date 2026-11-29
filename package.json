@@ -1,0 +1,30 @@
+{
+    "name":  "mcp-obs",
+    "version":  "1.0.0",
+    "main":  "src/index.js",
+    "scripts":  {
+                    "start":  "node src/index.js"
+                },
+    "keywords":  [
+                     "mcp",
+                     "obs",
+                     "obs-studio",
+                     "obs-websocket",
+                     "claude"
+                 ],
+    "author":  "",
+    "license":  "MIT",
+    "description":  "Servidor MCP para controlar y configurar OBS Studio vía obs-websocket v5",
+    "dependencies":  {
+                         "@modelcontextprotocol/sdk":  "^1.32.2",
+                         "obs-websocket-js":  "^5.0.8",
+                         "zod":  "^3.25.76"
+                     },
+    "type":  "module",
+    "bin":  {
+                "mcp-obs":  "src/index.js"
+            },
+    "engines":  {
+                    "node":  "\u003e=18"
+                }
+}
