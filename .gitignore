@@ -2,5 +2,5 @@ node_modules/
 *.log
 .env
 
-herramientas/_tmp/
+**/_tmp/
 __pycache__/
