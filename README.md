@@ -1,8 +1,49 @@
-# mcp-obs
+<div align="center">
 
-Servidor [MCP](https://modelcontextprotocol.io) para controlar y configurar **OBS Studio** desde Claude (Claude Code, Claude Desktop o cualquier cliente MCP), usando el protocolo **obs-websocket v5** que ya viene integrado en OBS 28+.
+<img src="./docs/screenshots/title.svg" alt="mcp-obs" width="600"/>
+
+### Dile a Claude qué quieres en tu stream y OBS lo hace.
+
+**Escenas, fuentes, filtros, audio, stream y grabación desde cualquier cliente MCP.**
+<br/>
+**Sobre obs-websocket v5, que ya viene integrado en OBS 28+: no hay plugins que instalar.**
+
+<br/>
+
+<img src="./docs/screenshots/pantalla-inicio.png" alt="Pantalla de inicio del stream con cuenta regresiva" width="860"/>
+
+<sub>Pantalla de inicio de los <a href="#overlays">overlays</a> del repo, configurados en OBS con este MCP.</sub>
+
+<br/>
+<br/>
+
+[![Stars](https://img.shields.io/github/stars/Mickaell22/mcp-obs?style=social)](https://github.com/Mickaell22/mcp-obs)
+
+[![60 herramientas](https://img.shields.io/badge/60-herramientas-7C3AED?style=for-the-badge)](#herramientas)
+[![cualquier petición](https://img.shields.io/badge/obs__request-cualquier_petición-D946EF?style=for-the-badge)](#herramientas)
+[![contraseña automática](https://img.shields.io/badge/contraseña-automática_en_local-FF4D6D?style=for-the-badge)](#variables-de-entorno-opcionales)
+[![overlays incluidos](https://img.shields.io/badge/overlays-incluidos-A78BFA?style=for-the-badge)](#overlays)
+
+[![OBS Studio 28+](https://img.shields.io/badge/OBS_Studio-28+-302E31?style=flat-square&logo=obsstudio&logoColor=white)](https://obsproject.com)
+[![Node 18+](https://img.shields.io/badge/Node.js-18+-339933?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
+[![MCP](https://img.shields.io/badge/protocolo-MCP-555?style=flat-square)](https://modelcontextprotocol.io)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+
+[**Instalar**](#2-instalar) • [**Herramientas**](#herramientas) • [**Ejemplos**](#ejemplos-de-lo-que-puedes-pedir) • [**Overlays**](#overlays)
+
+</div>
+
+---
+
+Servidor [MCP](https://modelcontextprotocol.io) para controlar y configurar **OBS Studio** desde Claude (Claude Code, Claude Desktop o cualquier cliente MCP), usando el protocolo **obs-websocket v5**.
 
 Escenas, fuentes, posiciones, filtros, audio, transiciones, stream, grabación, replay buffer, cámara virtual, resolución, perfiles, hotkeys... y una herramienta genérica para ejecutar **cualquier** petición del protocolo, así que no hay nada de OBS que quede fuera.
+
+```mermaid
+flowchart LR
+  C["Claude<br/>Code · Desktop · otros"] -- "MCP (stdio)" --> M["mcp-obs<br/>Node.js"]
+  M -- "obs-websocket v5<br/>puerto 4455" --> O["OBS Studio"]
+```
 
 ## Requisitos
 
@@ -83,8 +124,21 @@ claude mcp add obs --scope user -- node /ruta/a/mcp-obs/src/index.js
 
 ## Overlays
 
-En [`overlays/`](overlays/) están los overlays de stream que se configuraron con este MCP: avatar animado que reacciona a la voz, teclado 60% en vivo, banner y pantallas de inicio/pausa/fin.
+En [`overlays/`](overlays/) están los overlays de stream que se configuraron con este MCP. Son páginas HTML que OBS carga como fuentes de navegador, servidas por un mini-servidor local. Detalles y parámetros en [`overlays/README.md`](overlays/README.md).
+
+<table>
+<tr>
+<td width="62%" align="center"><img src="./docs/screenshots/pantalla-pausa.png" alt="Pantalla de pausa" width="100%"/><br/><b>Pantallas</b> de inicio, pausa, fin y charla</td>
+<td width="38%" align="center"><img src="./docs/screenshots/avatar.png" alt="Avatar animado" width="220"/><br/><b>Avatar</b> que mueve la boca con tu voz, parpadea y lleva corona con física</td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="./docs/screenshots/banner.png" alt="Banner con mensajes rotando" width="100%"/><br/><b>Banner</b> con tu nombre y mensajes rotando, aparece cada pocos minutos</td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="./docs/screenshots/teclas.png" alt="Teclado y mouse en vivo" width="70%"/><br/><b>Teclado 60% y mouse</b> que se iluminan al presionarlos</td>
+</tr>
+</table>
 
 ## Licencia
 
-MIT
+[MIT](LICENSE)
