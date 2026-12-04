@@ -113,6 +113,8 @@ claude mcp add obs --scope user -- node /ruta/a/mcp-obs/src/index.js
 | Configuración | `obs_video` (resolución/FPS), `obs_perfil` (perfiles y parámetros: encoder, bitrate...), `obs_coleccion_escenas` |
 | Otros | `obs_media`, `obs_hotkeys`, `obs_proyector` |
 
+Cada herramienta declara si solo lee, si puede borrar o reemplazar algo, si es idempotente y si sale a internet (anotaciones MCP). `npm test` lo comprueba sin necesitar OBS.
+
 ## Ejemplos de lo que puedes pedir
 
 - "Crea una escena *Just Chatting* con mi webcam abajo a la derecha y un texto arriba que diga *En vivo*."

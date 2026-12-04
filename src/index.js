@@ -13,9 +13,25 @@ const ok = (data) => ({
 });
 const fail = (err) => ({ content: [{ type: "text", text: `Error: ${err.message ?? err}` }], isError: true });
 
-/** Registra una herramienta con manejo de errores uniforme. */
-function tool(name, description, shape, handler) {
-  server.tool(name, description, shape, async (args) => {
+// Anotaciones MCP. Una herramienta con varias acciones lleva las de su acción más riesgosa.
+const hints = (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) => ({
+  readOnlyHint,
+  destructiveHint,
+  idempotentHint,
+  openWorldHint,
+});
+const LECTURA = hints(true, false, true, false);
+const CREA = hints(false, false, false, false);
+const CREA_EXTERNO = hints(false, false, false, true); // puede cargar una URL o salir a internet
+const AJUSTA = hints(false, false, true, false); // cambio reversible
+const SOBRESCRIBE = hints(false, true, true, false); // borra o reemplaza, repetirlo no cambia nada más
+const SOBRESCRIBE_EXTERNO = hints(false, true, true, true);
+const DESTRUYE = hints(false, true, false, false);
+const DESTRUYE_EXTERNO = hints(false, true, false, true);
+
+/** Registra una herramienta con sus anotaciones y manejo de errores uniforme. */
+function tool(name, annotations, description, inputSchema, handler) {
+  server.registerTool(name, { description, inputSchema, annotations }, async (args) => {
     try {
       return await handler(args ?? {});
     } catch (err) {
@@ -35,12 +51,13 @@ async function itemId(sceneName, sourceName) {
   return sceneItemId;
 }
 
-const json = z.record(z.any());
+const json = z.record(z.string(), z.any());
 
 // ───────────────────────── General / genérico ─────────────────────────
 
 tool(
   "obs_estado",
+  LECTURA,
   "Resumen del estado de OBS: versión, escena actual, streaming, grabación, replay buffer, cámara virtual, modo estudio y estadísticas de rendimiento.",
   {},
   async () => {
@@ -75,6 +92,7 @@ tool(
 
 tool(
   "obs_request",
+  DESTRUYE_EXTERNO,
   "Ejecuta CUALQUIER petición del protocolo obs-websocket v5 (p. ej. SetProfileParameter, SetInputAudioTracks, OpenInputPropertiesDialog, SetOutputSettings...). Úsala para todo lo que no tenga herramienta dedicada. Consulta obs_listar_requests para ver los nombres disponibles.",
   {
     requestType: z.string().describe("Nombre exacto de la petición, p. ej. 'GetInputSettings'"),
@@ -85,6 +103,7 @@ tool(
 
 tool(
   "obs_batch",
+  DESTRUYE_EXTERNO,
   "Ejecuta varias peticiones obs-websocket seguidas en un solo viaje. Útil para configurar muchas cosas a la vez. Puede incluir {requestType:'Sleep', requestData:{sleepMillis}}.",
   {
     requests: z
@@ -97,6 +116,7 @@ tool(
 
 tool(
   "obs_listar_requests",
+  LECTURA,
   "Lista todas las peticiones (requestType) que soporta la versión de OBS conectada.",
   { filtro: z.string().optional().describe("Texto para filtrar, p. ej. 'Filter' o 'Audio'") },
   async ({ filtro }) => {
@@ -108,26 +128,28 @@ tool(
 
 // ───────────────────────── Escenas ─────────────────────────
 
-tool("obs_escenas_listar", "Lista todas las escenas y cuál está en programa/vista previa.", {}, () => run("GetSceneList"));
+tool("obs_escenas_listar", LECTURA, "Lista todas las escenas y cuál está en programa/vista previa.", {}, () => run("GetSceneList"));
 
 tool(
   "obs_escena_cambiar",
+  AJUSTA,
   "Cambia la escena en programa (en vivo), o en vista previa si preview=true (requiere modo estudio).",
   { sceneName: z.string(), preview: z.boolean().optional() },
   ({ sceneName, preview }) =>
     run(preview ? "SetCurrentPreviewScene" : "SetCurrentProgramScene", { sceneName })
 );
 
-tool("obs_escena_crear", "Crea una escena nueva.", { sceneName: z.string() }, ({ sceneName }) =>
+tool("obs_escena_crear", CREA, "Crea una escena nueva.", { sceneName: z.string() }, ({ sceneName }) =>
   run("CreateScene", { sceneName })
 );
 
-tool("obs_escena_eliminar", "Elimina una escena.", { sceneName: z.string() }, ({ sceneName }) =>
+tool("obs_escena_eliminar", SOBRESCRIBE, "Elimina una escena.", { sceneName: z.string() }, ({ sceneName }) =>
   run("RemoveScene", { sceneName })
 );
 
 tool(
   "obs_escena_renombrar",
+  AJUSTA,
   "Renombra una escena.",
   { sceneName: z.string(), newSceneName: z.string() },
   (a) => run("SetSceneName", a)
@@ -135,6 +157,7 @@ tool(
 
 tool(
   "obs_escena_transicion_override",
+  AJUSTA,
   "Define (o quita con null) una transición específica para cuando se entra a una escena.",
   {
     sceneName: z.string(),
@@ -148,6 +171,7 @@ tool(
 
 tool(
   "obs_items_listar",
+  LECTURA,
   "Lista las fuentes (scene items) de una escena o grupo, con id, orden, visibilidad y bloqueo.",
   { sceneName: z.string(), grupo: z.boolean().optional().describe("true si sceneName es un grupo") },
   ({ sceneName, grupo }) => run(grupo ? "GetGroupSceneItemList" : "GetSceneItemList", { sceneName })
@@ -155,6 +179,7 @@ tool(
 
 tool(
   "obs_fuente_crear",
+  CREA_EXTERNO,
   "Crea una fuente nueva (input) y la añade a una escena. Tipos comunes en Windows: 'text_gdiplus_v3' (texto), 'image_source', 'ffmpeg_source' (multimedia), 'browser_source', 'dshow_input' (webcam), 'monitor_capture', 'window_capture', 'game_capture', 'wasapi_input_capture' (micrófono), 'wasapi_output_capture' (audio escritorio), 'color_source_v3', 'vlc_source'. Usa obs_fuente_tipos para ver todos.",
   {
     sceneName: z.string(),
@@ -168,6 +193,7 @@ tool(
 
 tool(
   "obs_item_agregar_existente",
+  CREA,
   "Añade una fuente que ya existe a otra escena (como referencia, comparte configuración).",
   { sceneName: z.string(), sourceName: z.string(), sceneItemEnabled: z.boolean().optional() },
   (a) => run("CreateSceneItem", clean(a))
@@ -175,6 +201,7 @@ tool(
 
 tool(
   "obs_item_duplicar",
+  CREA,
   "Duplica un item de una escena en la misma u otra escena.",
   { sceneName: z.string(), sourceName: z.string(), destinationSceneName: z.string().optional() },
   async ({ sceneName, sourceName, destinationSceneName }) =>
@@ -183,6 +210,7 @@ tool(
 
 tool(
   "obs_item_quitar",
+  DESTRUYE,
   "Quita una fuente de una escena (no borra la fuente de las demás escenas).",
   { sceneName: z.string(), sourceName: z.string() },
   async ({ sceneName, sourceName }) =>
@@ -191,6 +219,7 @@ tool(
 
 tool(
   "obs_item_visibilidad",
+  AJUSTA,
   "Muestra u oculta una fuente dentro de una escena.",
   { sceneName: z.string(), sourceName: z.string(), visible: z.boolean() },
   async ({ sceneName, sourceName, visible }) =>
@@ -203,6 +232,7 @@ tool(
 
 tool(
   "obs_item_bloquear",
+  AJUSTA,
   "Bloquea o desbloquea una fuente dentro de una escena.",
   { sceneName: z.string(), sourceName: z.string(), locked: z.boolean() },
   async ({ sceneName, sourceName, locked }) =>
@@ -215,6 +245,7 @@ tool(
 
 tool(
   "obs_item_orden",
+  AJUSTA,
   "Cambia el orden (capa) de una fuente en la escena. 0 = la más abajo.",
   { sceneName: z.string(), sourceName: z.string(), index: z.number().int() },
   async ({ sceneName, sourceName, index }) =>
@@ -227,6 +258,7 @@ tool(
 
 tool(
   "obs_item_transform_obtener",
+  LECTURA,
   "Obtiene posición, escala, rotación, recorte, tamaño y bounds de una fuente en una escena.",
   { sceneName: z.string(), sourceName: z.string() },
   async ({ sceneName, sourceName }) =>
@@ -235,6 +267,7 @@ tool(
 
 tool(
   "obs_item_transform",
+  AJUSTA,
   "Mueve/escala/rota/recorta una fuente. Solo envía los campos que quieras cambiar. alignment: 5=arriba-izq, 0=centro, 1=izq, 2=der, 4=arriba, 8=abajo (suma bits). boundsType: OBS_BOUNDS_NONE, OBS_BOUNDS_STRETCH, OBS_BOUNDS_SCALE_INNER, OBS_BOUNDS_SCALE_OUTER, OBS_BOUNDS_SCALE_TO_WIDTH, OBS_BOUNDS_SCALE_TO_HEIGHT, OBS_BOUNDS_MAX_ONLY.",
   {
     sceneName: z.string(),
@@ -264,6 +297,7 @@ tool(
 
 tool(
   "obs_item_ajustar_pantalla",
+  AJUSTA,
   "Ajusta una fuente al lienzo completo: 'llenar' (estirar), 'ajustar' (mantener proporción, dentro) o 'cubrir' (mantener proporción, recortando).",
   { sceneName: z.string(), sourceName: z.string(), modo: z.enum(["llenar", "ajustar", "cubrir"]).optional() },
   async ({ sceneName, sourceName, modo }) => {
@@ -292,6 +326,7 @@ tool(
 
 tool(
   "obs_item_blend",
+  AJUSTA,
   "Cambia el modo de fusión de una fuente: OBS_BLEND_NORMAL, OBS_BLEND_ADDITIVE, OBS_BLEND_SUBTRACT, OBS_BLEND_SCREEN, OBS_BLEND_MULTIPLY, OBS_BLEND_LIGHTEN, OBS_BLEND_DARKEN.",
   { sceneName: z.string(), sourceName: z.string(), blendMode: z.string() },
   async ({ sceneName, sourceName, blendMode }) =>
@@ -306,17 +341,19 @@ tool(
 
 tool(
   "obs_fuentes_listar",
+  LECTURA,
   "Lista todas las fuentes (inputs) existentes, opcionalmente filtradas por tipo.",
   { inputKind: z.string().optional() },
   (a) => run("GetInputList", clean(a))
 );
 
-tool("obs_fuente_tipos", "Lista los tipos de fuente (inputKind) disponibles.", {}, () =>
+tool("obs_fuente_tipos", LECTURA, "Lista los tipos de fuente (inputKind) disponibles.", {}, () =>
   run("GetInputKindList", { unversioned: false })
 );
 
 tool(
   "obs_fuente_config_obtener",
+  LECTURA,
   "Obtiene la configuración actual de una fuente (y sus valores por defecto para ver qué claves existen).",
   { inputName: z.string() },
   async ({ inputName }) => {
@@ -328,6 +365,7 @@ tool(
 
 tool(
   "obs_fuente_config",
+  SOBRESCRIBE_EXTERNO,
   "Cambia la configuración de una fuente (texto, archivo, URL de navegador, dispositivo, color, etc.). overlay=true (por defecto) solo cambia las claves enviadas.",
   { inputName: z.string(), inputSettings: json, overlay: z.boolean().optional() },
   ({ inputName, inputSettings, overlay }) =>
@@ -336,6 +374,7 @@ tool(
 
 tool(
   "obs_fuente_opciones",
+  LECTURA,
   "Lista las opciones válidas de una propiedad tipo lista de una fuente (p. ej. 'video_device_id' de una webcam, 'monitor' de captura de pantalla, 'window', 'device_id' de audio).",
   { inputName: z.string(), propertyName: z.string() },
   (a) => run("GetInputPropertiesListPropertyItems", a)
@@ -343,6 +382,7 @@ tool(
 
 tool(
   "obs_fuente_boton",
+  DESTRUYE_EXTERNO,
   "Pulsa un botón de las propiedades de una fuente (p. ej. 'refreshnocache' en navegador, 'activate' en webcam).",
   { inputName: z.string(), propertyName: z.string() },
   (a) => run("PressInputPropertiesButton", a)
@@ -350,17 +390,19 @@ tool(
 
 tool(
   "obs_fuente_renombrar",
+  AJUSTA,
   "Renombra una fuente.",
   { inputName: z.string(), newInputName: z.string() },
   (a) => run("SetInputName", a)
 );
 
-tool("obs_fuente_eliminar", "Elimina una fuente por completo (de todas las escenas).", { inputName: z.string() }, (a) =>
+tool("obs_fuente_eliminar", SOBRESCRIBE, "Elimina una fuente por completo (de todas las escenas).", { inputName: z.string() }, (a) =>
   run("RemoveInput", a)
 );
 
 tool(
   "obs_texto",
+  SOBRESCRIBE,
   "Atajo para cambiar el texto de una fuente de texto.",
   { inputName: z.string(), text: z.string() },
   ({ inputName, text }) => run("SetInputSettings", { inputName, inputSettings: { text }, overlay: true })
@@ -368,6 +410,7 @@ tool(
 
 tool(
   "obs_captura",
+  SOBRESCRIBE,
   "Toma una captura (imagen) de una fuente o escena para VER lo que muestra OBS. Si no se indica sourceName usa la escena en programa. Opcionalmente la guarda en archivo.",
   {
     sourceName: z.string().optional(),
@@ -406,6 +449,7 @@ tool(
 
 tool(
   "obs_audio_estado",
+  LECTURA,
   "Volumen, mute, balance, desfase de sincronía, monitoreo y pistas de una fuente de audio.",
   { inputName: z.string() },
   async ({ inputName }) => {
@@ -424,6 +468,7 @@ tool(
 
 tool(
   "obs_audio_fuentes",
+  LECTURA,
   "Lista las fuentes de audio especiales globales (Escritorio, Mic/Aux) configuradas.",
   {},
   () => run("GetSpecialInputs")
@@ -431,6 +476,7 @@ tool(
 
 tool(
   "obs_audio",
+  AJUSTA,
   "Ajusta el audio de una fuente: volumen (dB o multiplicador 0-20), mute, balance (0=izq, 0.5=centro, 1=der), syncOffsetMs, monitorType (OBS_MONITORING_TYPE_NONE | OBS_MONITORING_TYPE_MONITOR_ONLY | OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT), pistas {'1':true,'2':false,...}.",
   {
     inputName: z.string(),
@@ -441,7 +487,7 @@ tool(
     balance: z.number().min(0).max(1).optional(),
     syncOffsetMs: z.number().int().optional(),
     monitorType: z.string().optional(),
-    tracks: z.record(z.boolean()).optional(),
+    tracks: z.record(z.string(), z.boolean()).optional(),
   },
   async (a) => {
     const n = { inputName: a.inputName };
@@ -461,14 +507,15 @@ tool(
 
 // ───────────────────────── Filtros ─────────────────────────
 
-tool("obs_filtros_listar", "Lista los filtros de una fuente o escena.", { sourceName: z.string() }, (a) =>
+tool("obs_filtros_listar", LECTURA, "Lista los filtros de una fuente o escena.", { sourceName: z.string() }, (a) =>
   run("GetSourceFilterList", a)
 );
 
-tool("obs_filtro_tipos", "Lista los tipos de filtro disponibles.", {}, () => run("GetSourceFilterKindList"));
+tool("obs_filtro_tipos", LECTURA, "Lista los tipos de filtro disponibles.", {}, () => run("GetSourceFilterKindList"));
 
 tool(
   "obs_filtro_crear",
+  CREA,
   "Añade un filtro a una fuente/escena. Tipos comunes: 'noise_suppress_filter_v2', 'noise_gate_filter', 'compressor_filter', 'limiter_filter', 'gain_filter', 'expander_filter', 'color_filter_v2' (corrección de color), 'chroma_key_filter_v2', 'color_key_filter_v2', 'crop_filter', 'mask_filter_v2', 'sharpness_filter_v2', 'scroll_filter', 'async_delay_filter', 'luma_key_filter_v2', 'gpu_delay', 'basic_eq_filter', 'vst_filter'.",
   { sourceName: z.string(), filterName: z.string(), filterKind: z.string(), filterSettings: json.optional() },
   (a) => run("CreateSourceFilter", clean(a))
@@ -476,6 +523,7 @@ tool(
 
 tool(
   "obs_filtro_config_obtener",
+  LECTURA,
   "Obtiene la configuración de un filtro (y los valores por defecto de su tipo).",
   { sourceName: z.string(), filterName: z.string() },
   async (a) => {
@@ -487,6 +535,7 @@ tool(
 
 tool(
   "obs_filtro_config",
+  SOBRESCRIBE,
   "Cambia la configuración de un filtro.",
   { sourceName: z.string(), filterName: z.string(), filterSettings: json, overlay: z.boolean().optional() },
   (a) => run("SetSourceFilterSettings", { ...a, overlay: a.overlay ?? true })
@@ -494,6 +543,7 @@ tool(
 
 tool(
   "obs_filtro_activar",
+  AJUSTA,
   "Activa o desactiva un filtro.",
   { sourceName: z.string(), filterName: z.string(), enabled: z.boolean() },
   ({ sourceName, filterName, enabled }) => run("SetSourceFilterEnabled", { sourceName, filterName, filterEnabled: enabled })
@@ -501,6 +551,7 @@ tool(
 
 tool(
   "obs_filtro_orden",
+  AJUSTA,
   "Cambia la posición de un filtro en la cadena (0 = primero).",
   { sourceName: z.string(), filterName: z.string(), index: z.number().int() },
   ({ sourceName, filterName, index }) => run("SetSourceFilterIndex", { sourceName, filterName, filterIndex: index })
@@ -508,21 +559,23 @@ tool(
 
 tool(
   "obs_filtro_renombrar",
+  AJUSTA,
   "Renombra un filtro.",
   { sourceName: z.string(), filterName: z.string(), newFilterName: z.string() },
   (a) => run("SetSourceFilterName", a)
 );
 
-tool("obs_filtro_eliminar", "Elimina un filtro.", { sourceName: z.string(), filterName: z.string() }, (a) =>
+tool("obs_filtro_eliminar", SOBRESCRIBE, "Elimina un filtro.", { sourceName: z.string(), filterName: z.string() }, (a) =>
   run("RemoveSourceFilter", a)
 );
 
 // ───────────────────────── Transiciones / modo estudio ─────────────────────────
 
-tool("obs_transiciones_listar", "Lista las transiciones y la actual.", {}, () => run("GetSceneTransitionList"));
+tool("obs_transiciones_listar", LECTURA, "Lista las transiciones y la actual.", {}, () => run("GetSceneTransitionList"));
 
 tool(
   "obs_transicion",
+  AJUSTA,
   "Cambia la transición actual, su duración (ms) y/o su configuración.",
   { transitionName: z.string().optional(), durationMs: z.number().int().optional(), settings: json.optional() },
   async ({ transitionName, durationMs, settings }) => {
@@ -537,6 +590,7 @@ tool(
 
 tool(
   "obs_modo_estudio",
+  CREA,
   "Activa/desactiva el modo estudio, o ejecuta la transición de vista previa a programa (accion='transicionar').",
   { accion: z.enum(["activar", "desactivar", "transicionar"]) },
   ({ accion }) =>
@@ -549,6 +603,7 @@ tool(
 
 tool(
   "obs_stream",
+  DESTRUYE_EXTERNO,
   "Controla la transmisión en vivo: iniciar, detener, alternar, estado, o enviar subtítulo (caption).",
   { accion: z.enum(["iniciar", "detener", "alternar", "estado", "caption"]), captionText: z.string().optional() },
   ({ accion, captionText }) =>
@@ -560,6 +615,7 @@ tool(
 
 tool(
   "obs_stream_servicio",
+  SOBRESCRIBE_EXTERNO,
   "Obtiene o configura el servicio de streaming. Para Twitch/YouTube/etc: streamServiceType='rtmp_common' y settings {service:'Twitch', server:'auto', key:'...'}; para servidor propio: 'rtmp_custom' con {server:'rtmp://...', key:'...'}. Sin parámetros devuelve la configuración actual (la clave se oculta).",
   { streamServiceType: z.string().optional(), streamServiceSettings: json.optional() },
   async ({ streamServiceType, streamServiceSettings }) => {
@@ -574,6 +630,7 @@ tool(
 
 tool(
   "obs_grabacion",
+  DESTRUYE,
   "Controla la grabación: iniciar, detener, alternar, pausar, reanudar, alternar_pausa, estado, dividir (nuevo archivo), capitulo.",
   {
     accion: z.enum(["iniciar", "detener", "alternar", "pausar", "reanudar", "alternar_pausa", "estado", "dividir", "capitulo"]),
@@ -598,6 +655,7 @@ tool(
 
 tool(
   "obs_grabacion_carpeta",
+  SOBRESCRIBE,
   "Obtiene o cambia la carpeta donde se guardan las grabaciones.",
   { recordDirectory: z.string().optional() },
   ({ recordDirectory }) => (recordDirectory ? run("SetRecordDirectory", { recordDirectory }) : run("GetRecordDirectory"))
@@ -605,6 +663,7 @@ tool(
 
 tool(
   "obs_replay_buffer",
+  DESTRUYE,
   "Controla el búfer de repetición: iniciar, detener, alternar, guardar, estado, ultimo (ruta del último replay).",
   { accion: z.enum(["iniciar", "detener", "alternar", "guardar", "estado", "ultimo"]) },
   ({ accion }) =>
@@ -622,6 +681,7 @@ tool(
 
 tool(
   "obs_camara_virtual",
+  CREA,
   "Controla la cámara virtual: iniciar, detener, alternar, estado.",
   { accion: z.enum(["iniciar", "detener", "alternar", "estado"]) },
   ({ accion }) =>
@@ -630,6 +690,7 @@ tool(
 
 tool(
   "obs_salidas",
+  SOBRESCRIBE_EXTERNO,
   "Lista las salidas (outputs) o obtiene/cambia la configuración de una salida concreta.",
   { outputName: z.string().optional(), outputSettings: json.optional() },
   ({ outputName, outputSettings }) => {
@@ -643,6 +704,7 @@ tool(
 
 tool(
   "obs_video",
+  SOBRESCRIBE,
   "Obtiene o cambia la resolución base (lienzo), resolución de salida y FPS. Ej: baseWidth 1920, baseHeight 1080, outputWidth 1280, outputHeight 720, fpsNumerator 60, fpsDenominator 1. No se puede cambiar mientras hay salidas activas.",
   {
     baseWidth: z.number().int().optional(),
@@ -660,6 +722,7 @@ tool(
 
 tool(
   "obs_perfil",
+  DESTRUYE,
   "Perfiles de OBS: listar, cambiar, crear, eliminar; o leer/escribir un parámetro del perfil (config de salida avanzada, encoder, bitrate...). Ej. parámetro: category 'SimpleOutput', name 'VBitrate', value '6000'; category 'Output', name 'Mode', value 'Advanced'.",
   {
     accion: z.enum(["listar", "cambiar", "crear", "eliminar", "leer_parametro", "escribir_parametro"]),
@@ -688,6 +751,7 @@ tool(
 
 tool(
   "obs_coleccion_escenas",
+  DESTRUYE,
   "Colecciones de escenas: listar, cambiar o crear.",
   { accion: z.enum(["listar", "cambiar", "crear"]), sceneCollectionName: z.string().optional() },
   ({ accion, sceneCollectionName }) =>
@@ -701,6 +765,7 @@ tool(
 
 tool(
   "obs_media",
+  CREA,
   "Controla una fuente multimedia (video/audio): play, pausa, detener, reiniciar, siguiente, anterior, estado, o buscar (cursorMs absoluto / offsetMs relativo).",
   {
     inputName: z.string(),
@@ -731,6 +796,7 @@ tool(
 
 tool(
   "obs_hotkeys",
+  DESTRUYE_EXTERNO,
   "Lista los nombres de hotkeys, o dispara uno por nombre (hotkeyName) o por combinación de teclas (keyId como 'OBS_KEY_F1' + modificadores).",
   {
     hotkeyName: z.string().optional(),
@@ -749,6 +815,7 @@ tool(
 
 tool(
   "obs_proyector",
+  CREA,
   "Abre un proyector (ventana o pantalla completa) de la salida de video o de una fuente/escena. monitorIndex -1 = ventana.",
   { sourceName: z.string().optional(), monitorIndex: z.number().int().optional() },
   ({ sourceName, monitorIndex }) =>
